@@ -4,6 +4,8 @@ Description=Servidor local da Central de Estudos
 [Service]
 ExecStart=/usr/bin/python3 @DIR@/server.py
 Restart=on-failure
+# não fecha janelas abertas pelo app (ex.: o gerenciador de arquivos) ao reiniciar
+KillMode=process
 
 [Install]
 WantedBy=default.target

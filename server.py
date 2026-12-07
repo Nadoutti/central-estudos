@@ -155,7 +155,11 @@ def open_in_file_manager(path):
     elif sys.platform == "darwin":
         subprocess.Popen(["open", str(path)])
     else:
-        subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # Prefere um gerenciador de arquivos de verdade: o padrão do xdg-open pra pastas
+        # pode ser outro programa (um terminal, por exemplo).
+        managers = ["nautilus", "dolphin", "nemo", "thunar", "pcmanfm"]
+        exe = next((m for m in managers if shutil.which(m)), "xdg-open")
+        subprocess.Popen([exe, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 # ---------- HTTP ----------
