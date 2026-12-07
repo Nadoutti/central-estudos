@@ -53,32 +53,15 @@ def default_books_dir():
     return home / "livros"
 
 
-def default_downloads_dir():
-    if os.environ.get("ESTUDOS_DOWNLOADS_DIR"):
-        return Path(os.environ["ESTUDOS_DOWNLOADS_DIR"]).expanduser()
-    if os.name != "nt" and sys.platform != "darwin" and shutil.which("xdg-user-dir"):
-        try:
-            out = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True, timeout=2).stdout.strip()
-            if out and Path(out).is_dir() and Path(out) != Path.home():
-                return Path(out)
-        except (OSError, subprocess.SubprocessError):
-            pass
-    home = Path.home()
-    for name in ("Downloads", "downloads", "Transferências"):
-        if (home / name).is_dir():
-            return home / name
-    return home / "Downloads"
-
-
 DATA_DIR = default_data_dir()
 DATA_FILE = DATA_DIR / "data.json"
 COVERS_DIR = DATA_DIR / "covers"
 BOOKS_DIR = default_books_dir()
-DOWNLOADS_DIR = default_downloads_dir()
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("ESTUDOS_PORT", "8790"))
 MAX_BODY = 50 * 1024 * 1024
 MAX_COVER = 2 * 1024 * 1024
+MAX_BOOK = 4 * 1024 * 1024 * 1024
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 BOOK_TYPES = {".pdf": "application/pdf", ".epub": "application/epub+zip"}
 COVER_ID = re.compile(r"^[0-9a-f]{40}$")
@@ -163,6 +146,25 @@ def resolve_book(rel):
         return None
     if target.suffix.lower() not in BOOK_TYPES or not target.is_file():
         return None
+    return target
+
+
+def resolve_folder(rel):
+    """Pasta dentro da pasta de livros ("" = raiz), ou None se sair dela / não existir."""
+    root = BOOKS_DIR.resolve()
+    target = (BOOKS_DIR / rel).resolve() if rel else root
+    if target != root and not target.is_relative_to(root):
+        return None
+    return target if target.is_dir() else None
+
+
+def unique_path(folder, name):
+    """Não sobrescreve: "Livro.pdf" vira "Livro (2).pdf" se já existir."""
+    stem, ext = os.path.splitext(name)
+    target, n = folder / name, 2
+    while target.exists():
+        target = folder / f"{stem} ({n}){ext}"
+        n += 1
     return target
 
 
@@ -259,9 +261,11 @@ class Handler(SimpleHTTPRequestHandler):
     def do_PUT(self):
         if not self._host_ok():
             return
-        path, _ = self._route()
+        path, query = self._route()
         if path == "/api/data":
             return self._save_data()
+        if path == "/api/books":
+            return self._upload_book(query)
         if path.startswith("/api/covers/"):
             cid = path[len("/api/covers/"):]
             if not COVER_ID.match(cid):
@@ -284,12 +288,40 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/open-library-folder":
             open_in_file_manager(BOOKS_DIR)
             return self._json(200, {"ok": True})
-        if path == "/api/open-downloads-folder":
-            if not DOWNLOADS_DIR.is_dir():
-                return self._json(404, {"error": f"pasta não encontrada: {DOWNLOADS_DIR}"})
-            open_in_file_manager(DOWNLOADS_DIR)
-            return self._json(200, {"ok": True})
         self.send_error(404)
+
+    def _upload_book(self, query):
+        """Recebe um livro (corpo cru) e grava na pasta pedida da biblioteca."""
+        name = os.path.basename((query.get("name") or [""])[0]).strip()
+        if not name or name.startswith(".") or os.path.splitext(name)[1].lower() not in BOOK_TYPES:
+            return self._json(400, {"error": "só PDF e EPUB"})
+        folder = resolve_folder((query.get("folder") or [""])[0])
+        if folder is None:
+            return self._json(404, {"error": "pasta não encontrada"})
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_BOOK:
+            return self.send_error(413)
+        fd, tmp = tempfile.mkstemp(dir=folder, prefix=".enviando-")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                remaining = length
+                while remaining > 0:
+                    chunk = self.rfile.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        raise ConnectionError("upload interrompido")
+                    f.write(chunk)
+                    remaining -= len(chunk)
+            # mkstemp cria com 0600; usa a permissão normal de arquivo novo (umask)
+            umask = os.umask(0)
+            os.umask(umask)
+            os.chmod(tmp, 0o666 & ~umask)
+            with SAVE_LOCK:
+                target = unique_path(folder, name)
+                os.replace(tmp, target)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+        return self._json(200, {"ok": True, "path": target.relative_to(BOOKS_DIR.resolve()).as_posix()})
 
     def _save_data(self):
         if not self.headers.get("Content-Type", "").startswith("application/json"):

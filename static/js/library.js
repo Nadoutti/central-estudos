@@ -63,6 +63,30 @@ export function bookCard(book, { showFolder = false, extra } = {}) {
   );
 }
 
+// Seletor de arquivos nativo, começando na pasta Downloads. Dois cliques num livro já escolhe.
+const BOOK_ACCEPT = { "application/pdf": [".pdf"], "application/epub+zip": [".epub"] };
+async function pickBooks() {
+  if (window.showOpenFilePicker) {
+    try {
+      const handles = await window.showOpenFilePicker({
+        startIn: "downloads",
+        multiple: true,
+        types: [{ description: "Livros (PDF ou EPUB)", accept: BOOK_ACCEPT }],
+      });
+      return Promise.all(handles.map((fh) => fh.getFile()));
+    } catch (e) {
+      if (e.name === "AbortError") return [];
+    }
+  }
+  // navegadores sem a API acima: seletor comum (não dá pra escolher a pasta inicial)
+  return new Promise((resolve) => {
+    const input = h("input", { type: "file", multiple: true, accept: ".pdf,.epub,application/pdf,application/epub+zip" });
+    input.onchange = () => resolve([...input.files]);
+    input.oncancel = () => resolve([]);
+    input.click();
+  });
+}
+
 // ---------- página da biblioteca ----------
 
 function breadcrumb(folder) {
@@ -204,6 +228,23 @@ export async function renderLibrary(main, folder, { query = "" } = {}) {
     }
   });
 
+  // copia os livros escolhidos para a pasta aberta e mostra a lista atualizada
+  async function addBooks(files) {
+    const ok = files.filter((f) => /\.(pdf|epub)$/i.test(f.name));
+    if (!ok.length) return setStatus("Só dá pra adicionar PDF ou EPUB", true);
+    let added = 0;
+    for (const [i, f] of ok.entries()) {
+      setStatus(ok.length > 1 ? `Adicionando ${i + 1} de ${ok.length}…` : `Adicionando ${f.name}…`);
+      const qs = new URLSearchParams({ folder, name: f.name });
+      const r = await fetch(`/api/books?${qs}`, { method: "PUT", body: f }).catch(() => null);
+      if (r?.ok) added++;
+    }
+    await getLibrary(true);
+    await renderLibrary(main, folder, { query: search.value });
+    if (added === ok.length) setStatus(added > 1 ? `${added} livros adicionados` : "Livro adicionado");
+    else setStatus(`Não consegui adicionar ${ok.length - added} de ${ok.length} livros`, true);
+  }
+
   const total = lib.books.filter((b) => inFolder(b.path, folder)).length;
   main.replaceChildren(
     h(
@@ -223,10 +264,10 @@ export async function renderLibrary(main, folder, { query = "" } = {}) {
           {
             type: "button",
             class: "btn",
-            title: "Abre a pasta Downloads: mova os PDFs e EPUBs de lá para a pasta de livros",
+            title: "Escolha PDFs ou EPUBs (abre na pasta Downloads) para copiar para esta pasta",
             async onclick() {
-              const r = await fetch("/api/open-downloads-folder", { method: "POST" }).catch(() => null);
-              if (!r?.ok) setStatus("Não consegui abrir a pasta Downloads", true);
+              const files = await pickBooks();
+              if (files.length) addBooks(files);
             },
           },
           icon("plus"),
@@ -253,6 +294,23 @@ export async function renderLibrary(main, folder, { query = "" } = {}) {
   );
   renderContent();
   if (query) search.focus();
+
+  // arrastar arquivos pra página também adiciona
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  main.ondragover = (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    main.classList.add("drop-books");
+  };
+  main.ondragleave = (e) => {
+    if (!main.contains(e.relatedTarget)) main.classList.remove("drop-books");
+  };
+  main.ondrop = (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    main.classList.remove("drop-books");
+    addBooks([...e.dataTransfer.files]);
+  };
 
   // voltou pro app (ex.: depois de mover livros no gerenciador de arquivos): relê a pasta
   const signature = (l) => l.folders.join("|") + "#" + l.books.map((b) => b.path + ":" + b.size).join("|");

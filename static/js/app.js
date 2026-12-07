@@ -54,6 +54,8 @@ async function route() {
     } catch {}
     cleanup = null;
   }
+  main.ondragover = main.ondragleave = main.ondrop = null;
+  main.classList.remove("drop-books");
   document.body.classList.toggle("reading", !!r.reader);
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === r.nav));
   window.scrollTo(0, 0);

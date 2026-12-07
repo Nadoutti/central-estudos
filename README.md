@@ -29,8 +29,9 @@ Os livros ficam em **`~/documents/livros`** (ou `Documents`/`Documentos`, a que 
 na primeira vez que o servidor sobe. Coloque arquivos `.pdf` e `.epub` lá dentro e crie subpastas como
 quiser: o app mostra a mesma árvore. O botão "Abrir pasta" abre a pasta no gerenciador de arquivos.
 
-- **Adicionar livros**: abre a pasta Downloads no gerenciador de arquivos, pra você mover os livros
-  baixados para a pasta de livros. Ao voltar para o app, a biblioteca se atualiza sozinha.
+- **Adicionar livros**: abre o seletor de arquivos já na pasta Downloads; dê dois cliques num livro
+  (ou selecione vários) e ele é copiado para a pasta que está aberta na biblioteca. Também dá pra
+  arrastar arquivos para a página. Se já existir um livro com o mesmo nome, a cópia ganha um "(2)".
 
 - **Busca**: o campo de busca procura pelo nome do arquivo e das pastas em todo o acervo.
 - **Capas**: geradas da primeira página do PDF (ou da capa do EPUB) e guardadas no servidor.
@@ -54,6 +55,5 @@ em `covers/` na mesma pasta:
 - Linux/macOS: `~/.local/share/central-estudos/`
 - Windows: `%APPDATA%\central-estudos\`
 
-Variáveis de ambiente: `ESTUDOS_LIVROS_DIR` (pasta dos livros), `ESTUDOS_DOWNLOADS_DIR` (pasta aberta
-pelo "Adicionar livros"), `ESTUDOS_DATA_DIR` (pasta dos dados)
+Variáveis de ambiente: `ESTUDOS_LIVROS_DIR` (pasta dos livros), `ESTUDOS_DATA_DIR` (pasta dos dados)
 e `ESTUDOS_PORT` (porta, padrão 8790). Os livros nunca são copiados nem alterados pelo app.

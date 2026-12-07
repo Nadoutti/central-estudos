@@ -510,3 +510,4 @@ body.reading main { max-width: none; padding: 0; }
 }
 .hit-excerpt mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text); border-radius: 3px; padding: 0 1px; }
 .side-search input { flex: 1; min-width: 0; }
+main.drop-books { outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -8px; border-radius: 16px; }
