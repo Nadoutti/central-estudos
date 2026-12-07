@@ -53,10 +53,28 @@ def default_books_dir():
     return home / "livros"
 
 
+def default_downloads_dir():
+    if os.environ.get("ESTUDOS_DOWNLOADS_DIR"):
+        return Path(os.environ["ESTUDOS_DOWNLOADS_DIR"]).expanduser()
+    if os.name != "nt" and sys.platform != "darwin" and shutil.which("xdg-user-dir"):
+        try:
+            out = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True, timeout=2).stdout.strip()
+            if out and Path(out).is_dir() and Path(out) != Path.home():
+                return Path(out)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    home = Path.home()
+    for name in ("Downloads", "downloads", "Transferências"):
+        if (home / name).is_dir():
+            return home / name
+    return home / "Downloads"
+
+
 DATA_DIR = default_data_dir()
 DATA_FILE = DATA_DIR / "data.json"
 COVERS_DIR = DATA_DIR / "covers"
 BOOKS_DIR = default_books_dir()
+DOWNLOADS_DIR = default_downloads_dir()
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("ESTUDOS_PORT", "8790"))
 MAX_BODY = 50 * 1024 * 1024
@@ -265,6 +283,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self._save_data()
         if path == "/api/open-library-folder":
             open_in_file_manager(BOOKS_DIR)
+            return self._json(200, {"ok": True})
+        if path == "/api/open-downloads-folder":
+            if not DOWNLOADS_DIR.is_dir():
+                return self._json(404, {"error": f"pasta não encontrada: {DOWNLOADS_DIR}"})
+            open_in_file_manager(DOWNLOADS_DIR)
             return self._json(200, {"ok": True})
         self.send_error(404)
 

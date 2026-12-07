@@ -223,6 +223,20 @@ export async function renderLibrary(main, folder, { query = "" } = {}) {
           {
             type: "button",
             class: "btn",
+            title: "Abre a pasta Downloads: mova os PDFs e EPUBs de lá para a pasta de livros",
+            async onclick() {
+              const r = await fetch("/api/open-downloads-folder", { method: "POST" }).catch(() => null);
+              if (!r?.ok) setStatus("Não consegui abrir a pasta Downloads", true);
+            },
+          },
+          icon("plus"),
+          "Adicionar livros"
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "btn",
             title: lib.root,
             async onclick() {
               const r = await fetch("/api/open-library-folder", { method: "POST" }).catch(() => null);
@@ -239,5 +253,14 @@ export async function renderLibrary(main, folder, { query = "" } = {}) {
   );
   renderContent();
   if (query) search.focus();
+
+  // voltou pro app (ex.: depois de mover livros no gerenciador de arquivos): relê a pasta
+  const signature = (l) => l.folders.join("|") + "#" + l.books.map((b) => b.path + ":" + b.size).join("|");
+  async function onFocus() {
+    if (!content.isConnected) return window.removeEventListener("focus", onFocus);
+    const fresh = await getLibrary(true).catch(() => null);
+    if (fresh && content.isConnected && signature(fresh) !== signature(lib)) renderLibrary(main, folder, { query: search.value });
+  }
+  window.addEventListener("focus", onFocus);
 }
 
