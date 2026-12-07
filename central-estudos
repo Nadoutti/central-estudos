@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Abre a Central de Estudos: sobe o servidor se ele não estiver rodando e abre
+# a janela do app (Chromium/Brave/Chrome em modo app; senão, o navegador padrão).
+set -euo pipefail
+DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+PORT="${ESTUDOS_PORT:-8790}"
+URL="http://127.0.0.1:${PORT}/"
+
+if ! curl -fs -o /dev/null "$URL"; then
+  nohup python3 "$DIR/server.py" >/dev/null 2>&1 &
+  for _ in $(seq 1 30); do
+    curl -fs -o /dev/null "$URL" && break
+    sleep 0.1
+  done
+fi
+
+for b in chromium brave google-chrome-stable; do
+  if command -v "$b" >/dev/null; then
+    exec "$b" --app="$URL" --class=central-estudos >/dev/null 2>&1
+  fi
+done
+exec xdg-open "$URL"

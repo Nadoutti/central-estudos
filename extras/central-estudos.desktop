@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Central de Estudos
+Comment=Sua biblioteca e ferramentas de estudo
+Exec=@DIR@/central-estudos
+Icon=central-estudos
+Terminal=false
+Categories=Education;
+StartupWMClass=central-estudos

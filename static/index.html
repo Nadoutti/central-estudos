@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Central de Estudos</title>
+  <meta name="theme-color" content="#16161d">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="splash" aria-hidden="true">
+    <svg class="splash-logo" viewBox="0 0 512 512" width="170" height="170">
+      <path class="s-left" d="M256 150c-40-26-92-34-148-30v236c56-4 108 4 148 30z" fill="#3b3b52"/>
+      <path class="s-right" d="M256 150c40-26 92-34 148-30v236c-56-4-108 4-148 30z" fill="#f2c14e"/>
+      <path class="s-line s-line1" d="M296 196c26-10 52-14 72-14" stroke="#16161d" stroke-width="20" stroke-linecap="round" fill="none"/>
+      <path class="s-line s-line2" d="M296 244c26-10 52-14 72-14" stroke="#16161d" stroke-width="20" stroke-linecap="round" fill="none"/>
+    </svg>
+    <div class="splash-title">Central de Estudos</div>
+  </div>
+  <header class="topbar">
+    <a href="#/" class="brand">
+      <img src="/icon.svg" alt="" width="22" height="22">
+      Central de Estudos
+    </a>
+    <nav class="nav">
+      <a href="#/" data-nav="home">Início</a>
+      <a href="#/biblioteca" data-nav="biblioteca">Biblioteca</a>
+    </nav>
+    <span id="status" class="status"></span>
+  </header>
+  <main id="app"></main>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
